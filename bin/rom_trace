@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# rom_trace ROM BASE_HEX SAIDA.s [--labels arquivo.info] [--seed HEX ...] [--cpu 6502|65C02]
+# Desmonta por fluxo de controle (vetores + JSR/JMP/branches); o que nao e alcancado vira dados.
+import sys, subprocess, os, argparse, re
+p = argparse.ArgumentParser(); p.add_argument("rom"); p.add_argument("base"); p.add_argument("out")
+p.add_argument("--labels"); p.add_argument("--seed", nargs="*", default=[]); p.add_argument("--cpu", default="6502")
+a = p.parse_args()
+R = open(a.rom, "rb").read(); B = int(a.base, 16); N = len(R); END = B + N
+# tamanho das instrucoes 6502 (0 = invalido); modos: imp1, imm2, zp2, abs3, rel2(branch)
+L = [0]*256
+for op in range(256):
+    c = op & 3; b = (op >> 2) & 7; hi = op >> 5
+    if op in (0x00,0x08,0x28,0x40,0x48,0x60,0x68,0x88,0x8A,0x98,0x9A,0xA8,0xAA,0xB8,0xBA,0xC8,0xCA,0xD8,0xE8,0xEA,0xF8,0x18,0x38,0x58,0x78,0x98,0xB8,0x0A,0x2A,0x4A,0x6A,0xC8): L[op] = 1
+BR = {0x10,0x30,0x50,0x70,0x90,0xB0,0xD0,0xF0}
+for op in BR: L[op] = 2
+L[0x20] = 3; L[0x4C] = 3; L[0x6C] = 3
+for op in range(256):
+    if L[op]: continue
+    c = op & 3; b = (op >> 2) & 7
+    if c == 1:  # ORA AND EOR ADC STA LDA CMP SBC
+        if op == 0x89: continue
+        L[op] = {0:2,1:2,2:2,3:3,4:2,5:2,6:3,7:3}[b]
+        if op == 0x89: L[op] = 0
+    elif c == 2:
+        if op in (0x82,0xC2,0xE2) : continue
+        if b in (0,): L[op] = 2 if op in (0xA2,) else 0
+        if b in (1,5): L[op] = 2
+        if b in (3,7): L[op] = 3
+        if op in (0x96,0xB6,0x94,0xB4): L[op] = 2
+        if b == 2 and op not in (0x0A,0x2A,0x4A,0x6A,0x8A,0xAA,0xCA,0xEA,0x9A,0xBA): L[op] = 0
+        if op in (0x9E,0xBE) : L[op] = 3
+        if op in (0xA2,): L[op] = 2
+        if op in (0x8E,0xAE,0x9E): L[op] = 3
+        if op in (0x82,0x92,0xB2,0xD2,0xF2,0x12,0x32,0x52,0x72): L[op] = 0
+    elif c == 0:
+        if op in (0xA0,0xC0,0xE0): L[op] = 2
+        elif b in (1,5) and op not in (0x14,0x34,0x54,0x74,0xD4,0xF4): L[op] = 2 if op not in (0x04,0x44,0x64) else 0
+        elif b == 3 and op in (0x2C,0x8C,0xAC,0xCC,0xEC): L[op] = 3
+        elif b == 7 and op == 0xBC: L[op] = 3
+        if op in (0x04,0x44,0x64,0x0C,0x1C,0x3C,0x5C,0x7C,0x9C): L[op] = 0
+        if op in (0x24,0x84,0xA4,0xC4,0xE4,0x94,0xB4): L[op] = 2
+    # 0x80 etc ficam invalidos
+for op in (0x2C,0x24,0x8C,0xAC,0xCC,0xEC,0x8E,0xAE,0xBC,0xBE,0xAD,0xA9,0xA0,0xA2,0xC0,0xE0,0x84,0x86,0xA4,0xA6,0xC4,0xC6,0xE4,0xE6,0x94,0x96,0xB4,0xB6): pass
+L[0x2C]=3; L[0x24]=2; L[0xA9]=2; L[0x89]=0; L[0xBE]=3; L[0xBC]=3; L[0x8C]=3; L[0xAC]=3
+get = lambda ad: R[ad - B]
+code = {}      # endereco inicial -> tamanho
+q = []
+def seed(ad):
+    if B <= ad < END and ad not in code: q.append(ad)
+for v in (END-6, END-4, END-2):  # NMI RESET IRQ
+    seed(get(v) | (get(v+1) << 8))
+for s in a.seed: seed(int(s, 16))
+cover = set()
+while q:
+    ad = q.pop()
+    while B <= ad < END and ad not in code:
+        op = get(ad); n = L[op]
+        if n == 0 or ad + n > END or any(x in cover for x in range(ad+1, ad+n)): break
+        code[ad] = n; cover.update(range(ad, ad+n))
+        if op in BR:
+            off = get(ad+1); t = ad + 2 + (off - 256 if off > 127 else off); seed(t)
+        elif op in (0x20, 0x4C):
+            seed(get(ad+1) | (get(ad+2) << 8))
+        if op in (0x4C, 0x6C, 0x60, 0x40, 0x00): break
+        ad += n
+def run():
+    while q:
+        ad = q.pop()
+        while B <= ad < END and ad not in code:
+            op = get(ad); n = L[op]
+            if n == 0 or ad + n > END or any(x in cover for x in range(ad+1, ad+n)): break
+            code[ad] = n; cover.update(range(ad, ad+n))
+            if op in BR:
+                off = get(ad+1); t = ad + 2 + (off - 256 if off > 127 else off); seed(t)
+            elif op in (0x20, 0x4C):
+                seed(get(ad+1) | (get(ad+2) << 8))
+            if op in (0x4C, 0x6C, 0x60, 0x40, 0x00): break
+            ad += n
+def chain_ok(ad):
+    """decodifica ate um terminador; devolve lista de (ad,n) se plausivel"""
+    seq = []; seen = set(); cnt = 0
+    while B <= ad < END and ad not in cover:
+        op = get(ad); n = L[op]
+        if n == 0 or ad + n > END or any(x in cover for x in range(ad, ad+n)): return None
+        if op in (0x20, 0x4C):
+            t = get(ad+1) | (get(ad+2) << 8)
+            if not (B <= t < END or 0xC000 <= t < 0xC100 or t < 0x1000): return None
+        seq.append((ad, n))
+        if op in BR:
+            off = get(ad+1); t = ad + 2 + (off - 256 if off > 127 else off)
+            if not (B <= t < END): return None
+        if op in (0x4C, 0x6C, 0x60, 0x40): return seq if len(seq) >= 5 else None
+        ad += n
+        if len(seq) > 400: return None
+    return None
+for it in range(3):
+    # 1) tabelas de enderecos (lo,hi) +1 estilo RTS, >=3 entradas seguidas apontando para opcodes validos
+    for ad in range(B, END-6):
+        if ad in cover: continue
+        ok = 0; t_ = []
+        for k in range(0, 12, 2):
+            if ad+k+1 >= END or (ad+k) in cover or (ad+k+1) in cover: break
+            w = get(ad+k) | (get(ad+k+1) << 8)
+            for d_ in (1, 0):
+                if B <= w+d_ < END and L[get(w+d_ - 0)] and (w+d_) not in cover and chain_ok(w+d_): t_.append(w+d_); ok += 1; break
+            else: break
+        if ok >= 3:
+            for t in t_: seed(t)
+    run()
+    # 2) blocos plausiveis
+    ad = B
+    while ad < END:
+        if ad not in cover:
+            sq = chain_ok(ad)
+            if sq:
+                for x, n in sq: code[x] = n; cover.update(range(x, x+n))
+                ad = sq[-1][0] + sq[-1][1]; continue
+        ad += 1
+    # re-seguir alvos dos blocos novos
+    for x, n in list(code.items()):
+        op = get(x)
+        if op in BR:
+            off = get(x+1); seed(x + 2 + (off - 256 if off > 127 else off))
+        elif op in (0x20, 0x4C): seed(get(x+1) | (get(x+2) << 8))
+    run()
+# ranges para o da65: codigo (continuo) e dados
+rng = []; ad = B
+while ad < END:
+    isc = ad in cover; s = ad
+    while ad < END and ((ad in cover) == isc): ad += 1
+    rng.append((s, ad - 1, isc))
+tmp = a.out + ".info"
+with open(tmp, "w") as f:
+    f.write("GLOBAL { COMMENTS 3; };\n")
+    for s, e, isc in rng:
+        f.write("RANGE { START $%04X; END $%04X; TYPE %s; };\n" % (s, e, "Code" if isc else "ByteTable"))
+    if a.labels:
+        for l in open(a.labels):
+            if l.startswith("LABEL"):
+                m = re.search(r"ADDR \$([0-9A-Fa-f]+)", l)
+                if m and int(m[1], 16) in code: f.write(l)
+subprocess.run(["da65", "--cpu", a.cpu, "-S", "0x%X" % B, "-i", tmp, a.rom, "-o", a.out], check=True)
+os.remove(tmp)
+nc = len(cover); print("codigo: %d bytes (%.0f%%), dados/nao alcancado: %d bytes, instrucoes: %d" % (nc, 100*nc/N, N-nc, len(code)))

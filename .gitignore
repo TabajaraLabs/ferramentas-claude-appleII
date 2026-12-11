@@ -1,0 +1,8 @@
+tools/
+*.o
+*.bin
+*.lst
+*.map
+*.po
+*.dsk
+*.rom

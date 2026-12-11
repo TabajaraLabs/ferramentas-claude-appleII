@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+# rom_cmp ROM_A BASE_A ROM_B BASE_B [minimo=24]  -> trechos iguais de A encontrados em B (qualquer endereco)
+import sys, collections
+A = open(sys.argv[1], "rb").read(); ba = int(sys.argv[2], 16)
+T = open(sys.argv[3], "rb").read(); bt = int(sys.argv[4], 16); mn = int(sys.argv[5]) if len(sys.argv) > 5 else 24
+W = 12; idx = collections.defaultdict(list)
+for i in range(len(T)-W+1): idx[T[i:i+W]].append(i)
+hits = collections.defaultdict(set)
+for i in range(len(A)-W+1):
+    for j in idx.get(A[i:i+W], ()): hits[(bt+j)-(ba+i)].add(i)
+res = []
+for d, s in hits.items():
+    s = sorted(s); st = pv = s[0]
+    for x in s[1:] + [None]:
+        if x is None or x != pv+1:
+            res.append((ba+st, pv-st+W, ba+st+d))
+            if x is not None: st = x
+        if x is not None: pv = x
+res = sorted(r for r in res if r[1] >= mn); cov = set()
+for a, l, t in res: cov.update(range(a, a+l))
+print("cobertura de A em B: %d/%d (%.0f%%)" % (len(cov), len(A), 100*len(cov)/len(A)))
+for a, l, t in res: print("A %04X-%04X -> B %04X (%d B)%s" % (a, a+l-1, t, l, " =" if a == t else ""))

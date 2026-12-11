@@ -1,0 +1,7 @@
+#!/bin/bash
+# a2asm fonte.s [ENDERECO_HEX=6000]  -> gera fonte.bin (binario cru no endereco) e fonte.lst
+. "$(dirname "$0")/../env.sh"
+s="$1"; org="${2:-6000}"; b="${s%.*}"
+sz=$((0x1000*16))
+printf 'MEMORY{M:start=$%s,size=$%X,file=%%O;} SEGMENTS{CODE:load=M,type=rw;DATA:load=M,type=rw,optional=yes;}\n' "$org" $sz > /tmp/a2asm.cfg
+ca65 -l "$b.lst" "$s" -o "/tmp/$(basename $b).o" && ld65 -C /tmp/a2asm.cfg "/tmp/$(basename $b).o" -o "$b.bin" -m "$b.map" && echo "OK $b.bin @\$$org ($(stat -c%s "$b.bin") bytes)"

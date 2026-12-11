@@ -1,0 +1,6 @@
+#!/bin/bash
+# a2run fonte.bin ENDERECO_HEX MAQUINA(plus|enhanced|twoey|original) "COMANDOS" [segundos] [disco]
+# Ex.: a2run h.bin 6000 plus "CALL 24576" 3     -> imprime so o texto da tela
+. "$(dirname "$0")/../env.sh"
+bin="$1"; at="$2"; m="${3:-enhanced}"; cmd="${4:-}"; t="${5:-5}"; d="${6:+--disk $6}"
+printf '%b\n' "$cmd" | bobbin -m "$m" --simple --turbo --load "$bin" --load-at 0x$at --max-runtime "$t" $d
