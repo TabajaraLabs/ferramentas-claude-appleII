@@ -15,6 +15,7 @@ Kit de ferramentas de linha de comando para desenvolver e analisar software de *
 | `a2run prog.bin ORG máquina "CALL 24576" seg [disco]` | Carrega no Bobbin, executa e imprime só o texto da tela |
 | `rom_trace ROM BASE saida.s [--labels x.info] [--cpu 65C02]` | Desmontador por **fluxo de controle** (vetores, JSR/JMP/desvios, tabelas de endereços): separa código de dados, melhor que a varredura linear do `da65` em ROMs com tabelas. Cobertura típica: 80-85% |
 | `rom_cmp ROM_A BASE_A ROM_B BASE_B [min]` | Acha trechos iguais entre duas ROMs, **mesmo realocados**; ótimo para comparar variantes e clones |
+| `tk2000cli` (`tk2000emu/`) | Emulador **TK2000** sem tela (CPU, vídeo, Disk II, 128K experimental): `--type`, `--peek`, `--poke`, `--screen`, `--dump-ram`, `--disk-rom`, `--disk1`… |
 | `docs/apple_monitor_symbols.info` | Rótulos do Monitor do Apple II para o `da65`/`rom_trace` |
 
 ## Uso
@@ -31,14 +32,14 @@ Máquinas do Bobbin: `plus`, `enhanced`, `twoey`, `original`. Disquetes de 140 K
 
 ## Observações
 
-- **Nenhuma ROM é distribuída aqui.** O Bobbin traz as dele; as de outras máquinas (TK2000, MPF-II etc.) você precisa ter.
+- **ROMs:** as do Apple II/II+/IIe vêm do repositório do Bobbin (baixadas pelo `setup.sh`). As do **TK2000** e da interface Disk II estão em `roms/` (uso amador; ver `roms/README.md`).
 - Se o sistema não tiver curses, o Bobbin é compilado só com a interface `simple` (suficiente para automação).
 - `rom_trace` ainda não conhece os opcodes novos do 65C02 (BRA, PHX…): eles caem como dados.
 - Desmontagem automática é ponto de partida, não verdade: confira rotinas que divergem do original antes de dar nome a elas.
 
 ## Créditos e licenças
 
-Os scripts deste repositório: MIT. As ferramentas baixadas pelo `setup.sh` mantêm as licenças originais: [cc65](https://github.com/cc65/cc65) (zlib), [Bobbin](https://github.com/micahcowan/bobbin) (MIT), [Cadius](https://github.com/mach-kernel/cadius), [Merlin32](https://github.com/lroathe/merlin32), [AppleCommander](https://github.com/AppleCommander/AppleCommander) (GPL). Emulador de TK2000 relacionado: [TabajaraLabs/tk2000](https://github.com/TabajaraLabs/tk2000), a partir do trabalho de Fábio Belavenuto (FBLabs).
+Os scripts deste repositório: MIT (`tk2000emu/` é GPL, ver `LICENSE_NOTA.md`). As ferramentas baixadas pelo `setup.sh` mantêm as licenças originais: [cc65](https://github.com/cc65/cc65) (zlib), [Bobbin](https://github.com/micahcowan/bobbin) (MIT), [Cadius](https://github.com/mach-kernel/cadius), [Merlin32](https://github.com/lroathe/merlin32), [AppleCommander](https://github.com/AppleCommander/AppleCommander) (GPL). Emulador de TK2000 relacionado: [TabajaraLabs/tk2000](https://github.com/TabajaraLabs/tk2000), a partir do trabalho de Fábio Belavenuto (FBLabs).
 
 ---
 
@@ -51,4 +52,4 @@ Command-line toolkit for developing and analysing **Apple II / II+ / IIe** softw
 - `rom_trace` is a control-flow 6502 disassembler (vectors, JSR/JMP/branches, address tables) that separates code from data; typical coverage 80-85%.
 - `rom_cmp` finds identical byte runs between two ROMs even when relocated.
 
-No ROMs are shipped. Scripts are MIT; downloaded tools keep their own licences.
+`tk2000cli` is a headless TK2000 emulator (GPL, from Fábio Belavenuto's work). TK2000 and Disk II interface ROMs are in `roms/` for amateur/preservation use; Apple ROMs come from the Bobbin repository. Scripts are MIT; downloaded tools keep their own licences.

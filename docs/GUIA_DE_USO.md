@@ -26,6 +26,7 @@ O `setup.sh` cria a pasta `tools/` (ignorada pelo git) com:
 | `tools/bobbin/roms/` | ROMs que acompanham o código do Bobbin (Apple II, II+, IIe, IIe Enhanced, Disk II) |
 | `tools/bin/ac` | AppleCommander (imagens de disco) |
 | `tools/bin/cadius` | Cadius (imagens ProDOS) |
+| `tools/bin/tk2000cli` | emulador TK2000 sem tela (fonte em `tk2000emu/`) |
 | `tools/bin/merlin32`, `tools/merlin32_Library/` | montador Merlin32 e suas macros |
 
 O `env.sh` coloca tudo no `PATH` e define `CC65_HOME` e `MERLIN_LIB`. Se um comando "não for encontrado", quase sempre faltou o `source ./env.sh`.
@@ -388,4 +389,80 @@ Depois do `rom_trace`, procure no `.s` por `$C0xx` (chaves de vídeo, teclado, a
 
 ## 14. Licenças e créditos
 
-Os scripts do kit são MIT. As ferramentas baixadas mantêm as licenças originais: cc65 (zlib), Bobbin (MIT), Cadius, Merlin32 e AppleCommander (GPL). **Nenhuma ROM é distribuída por este repositório.**
+Os scripts do kit são MIT. As ferramentas baixadas mantêm as licenças originais: cc65 (zlib), Bobbin (MIT), Cadius, Merlin32 e AppleCommander (GPL). As ROMs do Apple vêm do repositório do Bobbin; as do TK2000 e da interface Disk II estão em `roms/` (ver `roms/README.md`).
+
+---
+
+## 15. tk2000cli – emulador do TK2000 sem tela
+
+O TK2000 (Microdigital) é praticamente um clone do MPF-II (Microprofessor II). O `tk2000cli` emula a máquina completa (CPU 6502, vídeo, teclado, Disk II e uma expansão de 128K experimental) e devolve o texto por saída padrão. A ROM do TK2000 já vem embutida no fonte (`tk2000emu/src/Rom.cpp`) e uma cópia avulsa está em `roms/tk2000/TK2000-I-II.rom`.
+
+### 15.1 Uso básico
+
+```sh
+tk2000cli --run-until ">" 3000 --type "PRINT 2+2\r" --run-ms 800
+# >PRINT 2+2
+# 4
+# >
+```
+
+- `--run-ms N`: executa N milissegundos emulados. O boot leva cerca de 3 s emulados até o prompt `>`.
+- `--run-until TEXTO MS`: executa até o texto aparecer na saída (no máximo MS ms). Pouco confiável para textos curtos; use `--run-ms` quando houver dúvida.
+- `--type "TEXTO\r"`: digita no teclado (`\r` é Enter; os símbolos com SHIFT são tratados).
+- Os argumentos são processados **em ordem**: você monta uma sequência de passos.
+
+### 15.2 Memória e registradores
+
+```sh
+tk2000cli --run-until ">" 3000 \
+   --poke 0300 A9 --poke 0301 41 --poke 0302 20 --poke 0303 ED --poke 0304 FD --poke 0305 60 \
+   --type "CALL 768\r" --run-ms 500
+# A          <- LDA #$41 / JSR $FDED (COUT) / RTS imprimiu "A"
+```
+
+| Opção | Função |
+|---|---|
+| `--poke ENDEREÇO VALOR` | escreve um byte (hexadecimal) |
+| `--peek ENDEREÇO TAMANHO` | mostra bytes da memória |
+| `--regs` | mostra PC, A, X, Y, S, P, ciclos e se está em ROM ou RAM |
+| `--screen arquivo` | grava a tela como imagem PPM (280x192) |
+| `--dump-ram arquivo` | grava os 64 KB de RAM |
+| `--reset` | reinicia a máquina |
+| `--ram128` | liga a expansão de 128K (experimental) |
+
+### 15.3 Disco (Disk II)
+
+```sh
+tk2000cli --disk-rom roms/tk2000/DISKII_P5_341-0027.bin --disk1 imagem.dsk --run-ms 4000
+```
+
+`--disk-rom` liga a interface de disco com a ROM P5 de 256 bytes (e reinicia); `--disk1` e `--disk2` inserem imagens de 143.360 bytes. A imagem `CB2k.dsk` do Compactiboot, por exemplo, faz o boot e o teste `tk2000emu/tests/test_disk_boot.sh ROM_P5 imagem.dsk` imprime `PASS`.
+
+### 15.4 Depuração
+
+| Opção | Função |
+|---|---|
+| `--trace` e `--ring-at ENDEREÇO` | guarda o histórico de PCs e o despeja ao chegar no endereço |
+| `--watch ENDEREÇO` | imprime cada mudança do byte e o PC que o alterou |
+| `--log-at ENDEREÇO` | imprime registradores e topo da pilha a cada passagem |
+| `--cout-s` | imprime cada caractere enviado ao COUT com o PC e a pilha |
+| `--mli-log`, `--zp-diff`, `--rec-cmd HEX` | acompanham chamadas do ProDOS MLI |
+
+A descrição completa está em `tk2000emu/LEIA-ME_tk2000emu_v1.06.md`.
+
+### 15.5 Testes de regressão
+
+```sh
+tk2000emu/tests/test_rom_ram_switch.sh                 # PASS - ROM->RAM copy through $C05B/$C05A
+tk2000emu/tests/test_ram128.sh                         # PASS
+tk2000emu/tests/test_disk_boot.sh roms/tk2000/DISKII_P5_341-0027.bin CB2k.dsk   # PASS
+```
+
+### 15.6 Comparar a ROM do TK2000 com outras
+
+```sh
+rom_trace roms/tk2000/TK2000-I-II.rom C000 tk2000.s --labels docs/apple_monitor_symbols.info
+rom_cmp roms/tk2000/TK2000-I-II.rom C000 outra.rom C000
+```
+
+O Monitor do TK2000 tem os mesmos vetores do Apple II+ ($FA62 RESET, $FA40 IRQ, $03FB NMI) e só 15 das rotinas conhecidas são idênticas; teclado, vídeo e inicialização são próprios. Como o TK2000 é um clone do MPF-II, **a referência correta de comparação é a ROM do MPF-II**.

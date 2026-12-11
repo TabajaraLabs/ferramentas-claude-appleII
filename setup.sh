@@ -27,4 +27,7 @@ echo "== AppleCommander (binario oficial da release)"
 case "$(uname -s)-$(uname -m)" in Linux-x86_64) A=ac-linux-amd64;; Linux-aarch64) A=ac-linux-aarch64;; Darwin-arm64) A=ac-mac-aarch64;; Darwin-x86_64) A=ac-mac-x86_64;; *) A="";; esac
 if [ -n "$A" ]; then J2=$(curl -fsSL https://api.github.com/repos/AppleCommander/AppleCommander/releases/latest); V=$(printf '%s' "$J2" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | sed -n 1p)
   curl -fsSL -o "$B/ac" "https://github.com/AppleCommander/AppleCommander/releases/download/$V/$A-$V" && chmod +x "$B/ac" || echo "(AppleCommander nao baixou; opcional)"; fi
+echo "== tk2000cli (emulador TK2000 sem tela, GPL; fonte em ./tk2000emu)"
+CXX="${CXX:-$(command -v g++ || command -v c++)}"
+if [ -n "$CXX" ]; then cp -r "$R/tk2000emu" "$W/tk2000emu"; make -C "$W/tk2000emu/headless" CXX="$CXX" >/dev/null 2>&1 && cp "$W/tk2000emu/headless/tk2000cli" "$B/" || echo "(tk2000cli nao compilou; opcional)"; else echo "(sem g++; pulando tk2000cli)"; fi
 rm -rf "$W"; echo; echo "Pronto. Use:  source $R/env.sh"
