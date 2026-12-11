@@ -4,10 +4,6 @@
 
 Kit de ferramentas de linha de comando para desenvolver e analisar software de **Apple II / II+ / IIe** e micros parentes (TK2000, MPF-II), pensado para rodar **sem tela e sem interação**: tudo devolve texto, o que facilita automação, testes e uso com assistentes de IA (menos tokens, resultados reproduzíveis).
 
-> **🔎 Procura-se a ROM ORIGINAL do MPF-II (Microprofessor II, Multitech).**
-> Ela é a referência correta para analisar o TK2000, mas ainda não temos um dump confiável. Se você tem a ROM ou pode lê-la de uma máquina, envie para **alexandre.tabajara@gmail.com**.
-> *Wanted: the ORIGINAL MPF-II (Microprofessor II) ROM dump. Please send it to alexandre.tabajara@gmail.com.*
-
 > **Guia completo, com exemplos testados: [docs/GUIA_DE_USO.md](docs/GUIA_DE_USO.md)**
 
 ## O que tem
