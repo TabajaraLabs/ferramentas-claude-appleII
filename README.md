@@ -53,3 +53,7 @@ Command-line toolkit for developing and analysing **Apple II / II+ / IIe** softw
 - `rom_cmp` finds identical byte runs between two ROMs even when relocated.
 
 `tk2000cli` is a headless TK2000 emulator (GPL, from Fábio Belavenuto's work). TK2000 and Disk II interface ROMs are in `roms/` for amateur/preservation use; Apple ROMs come from the Bobbin repository. Scripts are MIT; downloaded tools keep their own licences.
+
+## Licença
+
+Conteúdo original sob **CC BY‑NC 4.0**: uso livre, inclusive em outros projetos, **desde que citada a origem (Tabajara Labs)** e **sem fins comerciais**. Detalhes em [`LICENCA.md`](LICENCA.md); texto legal em `LICENSE`. Material de terceiros mantém as licenças originais.
